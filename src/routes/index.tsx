@@ -41,8 +41,8 @@ function CropShelf() {
         <p className="readout text-[10px] uppercase text-primary">3D Agriculture Lab</p>
         <h1 className="mt-3 text-4xl font-semibold tracking-tight">Crop shelf</h1>
         <p className="mt-2 max-w-xl text-sm text-muted-foreground">
-          Pick a specimen to open it in the 3D lab. Paddy rice is fully modeled; the rest are queued
-          for modeling and show reference data only.
+          Pick a crop to open its interactive 3D specimen. Paddy rice includes a continuous shoot,
+          visible fibrous roots, and a layered soil cutaway.
         </p>
         <Link
           to="/lab"
@@ -73,7 +73,11 @@ function CropShelf() {
               <div className="absolute inset-0 bg-gradient-to-t from-background via-background/70 to-transparent" />
               <div className="relative">
                 <span className="readout text-[10px] uppercase text-primary">
-                  {crop.modeled ? "3D model ready" : "Reference only"}
+                  {crop.slug === "rice"
+                    ? "Complete plant · root-zone cutaway"
+                    : crop.modeled
+                      ? "3D model ready"
+                      : "Reference only"}
                 </span>
                 <h2 className="mt-1.5 text-2xl font-semibold tracking-tight">{crop.name}</h2>
                 <p className="italic text-sm text-muted-foreground">{crop.binomial}</p>

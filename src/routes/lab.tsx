@@ -126,7 +126,7 @@ function Lab() {
         <>
           <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-4 p-6">
             <div className="pointer-events-auto">
-              <p className="readout text-[10px] uppercase text-primary">3D Agriculture Lab</p>
+              <p className="readout text-[10px] uppercase text-primary">VIDHAI · 3D Agriculture Lab</p>
               <h1 className="mt-1 text-2xl font-semibold tracking-tight md:text-3xl">
                 {crop.name}
                 <span className="ml-3 text-base font-normal italic text-muted-foreground">
@@ -134,6 +134,11 @@ function Lab() {
                 </span>
               </h1>
               <p className="mt-1 max-w-md text-sm text-muted-foreground">{crop.tagline}</p>
+              {crop.slug === "rice" && (
+                <p className="readout mt-2 text-[9px] uppercase tracking-[0.12em] text-primary/90">
+                  Continuous paddy specimen · panicle to fibrous root profile
+                </p>
+              )}
               {!crop.modeled && (
                 <p className="readout mt-2 inline-flex rounded-sm border border-grain/40 px-2 py-1 text-[10px] uppercase text-grain">
                   Reference geometry — dedicated model in progress

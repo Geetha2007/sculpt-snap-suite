@@ -9,7 +9,8 @@ import maizeAsset from "@/assets/maize.png.asset.json";
 import soybeanAsset from "@/assets/soybean.png.asset.json";
 import sugarcaneAsset from "@/assets/sugarcan.png.asset.json";
 import { RICE, type Hotspot } from "@/lib/crops";
-import { buildBlades, buildPanicles, makeRng } from "./paddy-model";
+import { makeRng } from "./paddy-model";
+import CompleteRicePlant, { RiceSoilCutaway } from "./CompleteRicePlant";
 import WheatPlant from "./WheatPlant";
 import MaizePlant from "./MaizePlant";
 import SoybeanPlant from "./SoybeanPlant";
@@ -25,6 +26,13 @@ const BACKDROPS: Record<Species, string> = {
   sugarcane: sugarcaneAsset.url,
 };
 
+const RICE_POSITION: [number, number, number] = [-0.4, -0.3, 0];
+const FIELD_POSITION: [number, number, number] = [-0.5, -1.05, 0];
+const RICE_CAMERA: [number, number, number] = [0, -0.08, 5.55];
+const FIELD_CAMERA: [number, number, number] = [0, 1.3, 3.9];
+const RICE_TARGET: [number, number, number] = [0, -0.3, 0];
+const FIELD_TARGET: [number, number, number] = [0, 0.15, 0];
+
 type SceneProps = {
   growth: number;
   immersive: boolean;
@@ -33,119 +41,6 @@ type SceneProps = {
   species?: Species;
   hotspots?: Hotspot[];
 };
-
-function Blades({ growth }: { growth: number }) {
-  const specs = useMemo(() => buildBlades(36, growth), [growth]);
-  const group = useRef<THREE.Group>(null);
-
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime;
-    group.current?.children.forEach((child, i) => {
-      const s = specs[i];
-      if (!s) return;
-      child.rotation.z = s.tilt + Math.sin(t * 0.7 + s.phase) * s.amplitude;
-      child.rotation.x = Math.sin(t * 0.53 + s.phase * 1.7) * s.amplitude * 0.7;
-    });
-  });
-
-  return (
-    <group ref={group}>
-      {specs.map((s, i) => (
-        <mesh
-          key={i}
-          geometry={s.geometry}
-          position={s.offset}
-          rotation={[0, s.yaw, s.tilt]}
-          castShadow
-        >
-          <meshStandardMaterial
-            vertexColors
-            side={THREE.DoubleSide}
-            roughness={0.52}
-            metalness={0.04}
-            emissive={new THREE.Color("#0e3d18")}
-            emissiveIntensity={0.5}
-          />
-        </mesh>
-      ))}
-    </group>
-  );
-}
-
-function Grains({ items }: { items: { pos: THREE.Vector3; scale: number; rot: number }[] }) {
-  const ref = useRef<THREE.InstancedMesh>(null);
-  useEffect(() => {
-    const mesh = ref.current;
-    if (!mesh) return;
-    const dummy = new THREE.Object3D();
-    items.forEach((g, i) => {
-      dummy.position.copy(g.pos);
-      dummy.rotation.set(g.rot, g.rot * 0.5, g.rot * 0.3);
-      dummy.scale.set(0.0075 * g.scale, 0.021 * g.scale, 0.0075 * g.scale);
-      dummy.updateMatrix();
-      mesh.setMatrixAt(i, dummy.matrix);
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-  }, [items]);
-
-  return (
-    <instancedMesh ref={ref} args={[undefined, undefined, items.length]}>
-      <sphereGeometry args={[1, 6, 6]} />
-      <meshStandardMaterial color="#c9e26a" roughness={0.45} emissive="#3f5210" emissiveIntensity={0.4} />
-    </instancedMesh>
-  );
-}
-
-function Panicles({ growth }: { growth: number }) {
-  const specs = useMemo(() => buildPanicles(8, growth), [growth]);
-  const group = useRef<THREE.Group>(null);
-
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime;
-    group.current?.children.forEach((child, i) => {
-      const s = specs[i];
-      if (!s) return;
-      child.rotation.z = Math.sin(t * 0.6 + s.phase) * 0.035;
-    });
-  });
-
-  return (
-    <group ref={group}>
-      {specs.map((s, i) => (
-        <group key={i} rotation={[0, s.yaw, 0]}>
-          <mesh geometry={s.stem}>
-            <meshStandardMaterial color="#7fbe45" roughness={0.6} emissive="#1d3a12" emissiveIntensity={0.35} />
-          </mesh>
-          <Grains items={s.grains} />
-        </group>
-      ))}
-    </group>
-  );
-}
-
-function Culms({ growth }: { growth: number }) {
-  const specs = useMemo(() => {
-    const rng = makeRng(91);
-    return Array.from({ length: 9 }, () => ({
-      h: (0.5 + rng() * 0.6) * (0.4 + 0.6 * growth),
-      yaw: rng() * Math.PI * 2,
-      lean: (rng() - 0.5) * 0.3,
-      x: (rng() - 0.5) * 0.12,
-      z: (rng() - 0.5) * 0.12,
-    }));
-  }, [growth]);
-
-  return (
-    <group>
-      {specs.map((s, i) => (
-        <mesh key={i} position={[s.x, s.h / 2, s.z]} rotation={[0, s.yaw, s.lean]}>
-          <cylinderGeometry args={[0.012, 0.019, s.h, 7]} />
-          <meshStandardMaterial color="#4f9433" roughness={0.65} />
-        </mesh>
-      ))}
-    </group>
-  );
-}
 
 function Dust() {
   const ref = useRef<THREE.Points>(null);
@@ -220,13 +115,24 @@ function Hotspots({
 function Rig({
   immersive,
   focus,
+  species,
 }: {
   immersive: boolean;
   focus: [number, number, number] | null;
+  species: Species;
 }) {
   const { camera } = useThree();
-  const target = useRef(new THREE.Vector3(0, 1.3, 3.9));
+  const isRice = species === "rice";
+  const homePosition = isRice ? RICE_CAMERA : FIELD_CAMERA;
+  const lookTarget = isRice ? RICE_TARGET : FIELD_TARGET;
+  const target = useRef(new THREE.Vector3(...homePosition));
   const pointer = useRef({ x: 0, y: 0 });
+
+  useEffect(() => {
+    camera.position.set(...homePosition);
+    camera.lookAt(...lookTarget);
+    target.current.set(...homePosition);
+  }, [camera, homePosition, lookTarget]);
 
   useEffect(() => {
     if (immersive) {
@@ -242,10 +148,14 @@ function Rig({
   }, [immersive]);
 
   useEffect(() => {
-    if (immersive) target.current.set(0, 1.0, 2.1);
+    if (immersive) target.current.set(0, isRice ? -0.12 : 1.0, isRice ? 3.1 : 2.1);
     else if (focus) target.current.set(focus[0] * 2.2, focus[1] + 0.3, focus[2] + 2.4);
-    else target.current.set(0, 1.3, 3.9);
-  }, [immersive, focus]);
+    else {
+      camera.position.set(...homePosition);
+      camera.lookAt(...lookTarget);
+      target.current.set(...homePosition);
+    }
+  }, [camera, immersive, focus, homePosition, isRice, lookTarget]);
 
   useFrame(() => {
     if (!immersive && !focus) return;
@@ -253,7 +163,7 @@ function Rig({
     if (immersive) {
       camera.lookAt(
         pointer.current.x * 1.4,
-        1.25 - pointer.current.y * 0.9,
+        (isRice ? -0.3 : 1.25) - pointer.current.y * 0.9,
         0,
       );
     }
@@ -270,10 +180,17 @@ function Stage({
   species = "rice",
   hotspots = RICE.hotspots,
 }: SceneProps) {
+  const scenePosition = species === "rice" ? RICE_POSITION : FIELD_POSITION;
   const focus = useMemo(() => {
     const h = hotspots.find((x) => x.id === activeHotspot);
-    return h ? h.position : null;
-  }, [activeHotspot, hotspots]);
+    return h
+      ? [
+          h.position[0] + scenePosition[0],
+          h.position[1] + scenePosition[1],
+          h.position[2] + scenePosition[2],
+        ] as [number, number, number]
+      : null;
+  }, [activeHotspot, hotspots, scenePosition]);
 
 
   return (
@@ -288,8 +205,13 @@ function Stage({
       <Backdrop url={BACKDROPS[species] ?? paddyAsset.url} />
       <Dust />
 
-      <group position={[-0.5, -1.05, 0]}>
-        {species === "wheat" ? (
+      <group position={scenePosition}>
+        {species === "rice" ? (
+          <>
+            <RiceSoilCutaway />
+            <CompleteRicePlant growth={growth} />
+          </>
+        ) : species === "wheat" ? (
           <WheatPlant growth={growth} />
         ) : species === "maize" ? (
           <MaizePlant growth={growth} />
@@ -297,26 +219,22 @@ function Stage({
           <SoybeanPlant growth={growth} />
         ) : species === "sugarcane" ? (
           <SugarcanePlant growth={growth} />
-        ) : (
-          <>
-            <Culms growth={growth} />
-            <Blades growth={growth} />
-            <Panicles growth={growth} />
-          </>
-        )}
+        ) : null}
         <Hotspots
           hotspots={hotspots}
           active={activeHotspot}
           onHotspot={onHotspot}
           hidden={immersive}
         />
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]}>
-          <circleGeometry args={[3.2, 64]} />
-          <meshStandardMaterial color="#07130b" roughness={0.25} metalness={0.5} />
-        </mesh>
+        {species !== "rice" && (
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]}>
+            <circleGeometry args={[3.2, 64]} />
+            <meshStandardMaterial color="#07130b" roughness={0.25} metalness={0.5} />
+          </mesh>
+        )}
       </group>
 
-      <Rig immersive={immersive} focus={focus} />
+      <Rig immersive={immersive} focus={focus} species={species} />
       {!immersive && (
         <OrbitControls
           enablePan
@@ -365,12 +283,13 @@ export default function PaddyScene(props: SceneProps) {
     <div className="absolute inset-0">
       <Canvas
         dpr={[1, 2]}
-        camera={{ position: [0, 1.3, 3.9], fov: 42 }}
+        camera={{ position: species === "rice" ? RICE_CAMERA : FIELD_CAMERA, fov: species === "rice" ? 44 : 42 }}
         onCreated={({ gl }) => {
           glRef.current = gl;
         }}
       >
         <Stage {...props} />
+        <OrbitControls />
       </Canvas>
       {xrSupported && (
         <button

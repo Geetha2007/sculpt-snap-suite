@@ -240,6 +240,14 @@ export function LifecyclePanel({
           </p>
           <h3 className="mt-1 text-base font-semibold">{current.name}</h3>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{current.note}</p>
+          {crop.slug === "rice" && (
+            <div className="mt-3 rounded-sm border border-primary/25 bg-primary/5 p-3">
+              <p className="readout text-[9px] uppercase text-primary">Continuous specimen</p>
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                Culms, panicles, and the fibrous root profile stay connected; root extent and grain fill follow this stage.
+              </p>
+            </div>
+          )}
           {(() => {
             const feed = feedSteps.find((f) => f.stageId === current.id);
             if (!feed) return null;
@@ -325,6 +333,14 @@ export function FeedingPanel({
       )}
       {edited && (
         <p className="readout mb-3 text-[9px] uppercase text-grain">Custom values saved on this device</p>
+      )}
+      {crop.slug === "rice" && (
+        <div className="mb-4 rounded-sm border border-primary/25 bg-primary/5 px-4 py-3">
+          <p className="readout text-[9px] uppercase text-primary">Visible paddy root zone</p>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+            Use the water and nutrient schedule alongside the flooded surface, saturated topsoil, and rooted subsoil in the specimen.
+          </p>
+        </div>
       )}
       {steps.length === 0 ? (
         <p className="text-sm text-muted-foreground">
