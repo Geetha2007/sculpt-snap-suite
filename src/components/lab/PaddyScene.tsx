@@ -255,6 +255,7 @@ function Stage({
 export default function PaddyScene(props: SceneProps) {
   const glRef = useRef<THREE.WebGLRenderer | null>(null);
   const [xrSupported, setXrSupported] = useState(false);
+  const species = props.species ?? "rice";
 
   useEffect(() => {
     const xr = (navigator as Navigator & { xr?: XRSystem }).xr;
