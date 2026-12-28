@@ -3,11 +3,6 @@ import { Html, OrbitControls, useTexture } from "@react-three/drei";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 
-import paddyAsset from "@/assets/paddy.jpg.asset.json";
-import wheatAsset from "@/assets/wheat.jpg.asset.json";
-import maizeAsset from "@/assets/maize.png.asset.json";
-import soybeanAsset from "@/assets/soybean.png.asset.json";
-import sugarcaneAsset from "@/assets/sugarcan.png.asset.json";
 import { RICE, type Hotspot } from "@/lib/crops";
 import { makeRng } from "./paddy-model";
 import CompleteRicePlant, { RiceSoilCutaway } from "./CompleteRicePlant";
@@ -17,14 +12,6 @@ import SoybeanPlant from "./SoybeanPlant";
 import SugarcanePlant from "./SugarcanePlant";
 
 export type Species = "rice" | "wheat" | "maize" | "soybean" | "sugarcane";
-
-const BACKDROPS: Record<Species, string> = {
-  rice: paddyAsset.url,
-  wheat: wheatAsset.url,
-  maize: maizeAsset.url,
-  soybean: soybeanAsset.url,
-  sugarcane: sugarcaneAsset.url,
-};
 
 const RICE_POSITION: [number, number, number] = [-0.4, -0.3, 0];
 const FIELD_POSITION: [number, number, number] = [-0.5, -1.05, 0];
@@ -202,7 +189,7 @@ function Stage({
       <directionalLight position={[-5, 3, -4]} intensity={1.1} color="#4fe08a" />
       <pointLight position={[0, 1.4, 2.4]} intensity={6} distance={9} color="#a6f04f" />
 
-      <Backdrop url={BACKDROPS[species] ?? paddyAsset.url} />
+      <Backdrop url={`/crops/${species}.webp`} />
       <Dust />
 
       <group position={scenePosition}>
